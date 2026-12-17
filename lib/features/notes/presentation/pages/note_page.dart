@@ -1,3 +1,6 @@
+import 'package:auth/core/theme/app_theme.dart';
+import 'package:auth/core/utils/app_snackbar.dart';
+import 'package:auth/core/widgets/app_backdrop.dart';
 import 'package:auth/features/notes/models/note_item.dart';
 import 'package:auth/features/notes/presentation/widgets/note_card.dart';
 import 'package:auth/features/notes/presentation/widgets/note_editor_dialog.dart';
@@ -68,7 +71,9 @@ class _NotePageState extends State<NotePage> {
         );
       }
     } catch (e) {
-      _showSnackBar('Gagal menyimpan catatan: $e', isError: true);
+      if (mounted) {
+        showAppSnackBar(context, 'Gagal menyimpan catatan: $e', isError: true);
+      }
     }
   }
 
@@ -82,7 +87,9 @@ class _NotePageState extends State<NotePage> {
         status: newStatus,
       );
     } catch (e) {
-      _showSnackBar('Gagal mengubah status: $e', isError: true);
+      if (mounted) {
+        showAppSnackBar(context, 'Gagal mengubah status: $e', isError: true);
+      }
     }
   }
 
@@ -93,23 +100,14 @@ class _NotePageState extends State<NotePage> {
         userId: widget.userId,
         noteId: note.id,
       );
-      _showSnackBar('Catatan "${note.title}" dihapus');
+      if (mounted) {
+        showAppSnackBar(context, 'Catatan "${note.title}" dihapus');
+      }
     } catch (e) {
-      _showSnackBar('Gagal menghapus catatan: $e', isError: true);
+      if (mounted) {
+        showAppSnackBar(context, 'Gagal menghapus catatan: $e', isError: true);
+      }
     }
-  }
-
-  /// Menampilkan pesan notifikasi singkat di bagian bawah layar.
-  void _showSnackBar(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
-        ),
-      );
   }
 
   /// Menyaring daftar [notes] berdasarkan filter status dan kata kunci pencarian.
@@ -129,147 +127,244 @@ class _NotePageState extends State<NotePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final semantic = context.semanticColors;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(title: const Text('Catatan')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showNoteEditor(),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Catatan Baru'),
       ),
-      body: Column(
-        children: [
-          // Kolom pencarian catatan berdasarkan judul atau isi.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value.trim()),
-              decoration: InputDecoration(
-                hintText: 'Cari catatan...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(Icons.clear),
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ),
-          // Deretan chip filter status catatan.
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                FilterChip(
-                  label: const Text('Semua'),
-                  selected: _selectedStatusFilter == null,
-                  onSelected: (_) {
-                    setState(() => _selectedStatusFilter = null);
-                  },
-                ),
-                const SizedBox(width: 8),
-                ...NoteStatus.values.map(
-                  (status) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(status.label),
-                      selected: _selectedStatusFilter == status,
-                      onSelected: (_) {
-                        setState(() => _selectedStatusFilter = status);
+      body: AppBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: Column(
+                children: [
+                  // Kolom pencarian catatan berdasarkan judul atau isi.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (value) =>
+                          setState(() => _query = value.trim()),
+                      decoration: InputDecoration(
+                        hintText: 'Cari judul atau isi catatan...',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                        suffixIcon: _query.isNotEmpty
+                            ? IconButton(
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close_rounded, size: 20),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+                  // Deretan pill filter status catatan.
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      children: [
+                        _StatusFilterPill(
+                          label: 'Semua',
+                          selected: _selectedStatusFilter == null,
+                          accentColor: theme.colorScheme.primary,
+                          onTap: () =>
+                              setState(() => _selectedStatusFilter = null),
+                        ),
+                        const SizedBox(width: 8),
+                        ...NoteStatus.values.map((status) {
+                          final colors = semantic.statusColors(status);
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: _StatusFilterPill(
+                              label: status.label,
+                              selected: _selectedStatusFilter == status,
+                              accentColor: colors.foreground,
+                              onTap: () => setState(
+                                () => _selectedStatusFilter = status,
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // Stream real-time daftar catatan dari Cloud Firestore.
+                  Expanded(
+                    child: StreamBuilder<List<NoteItem>>(
+                      stream: _noteService.watchNotes(widget.userId),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+
+                        if (snapshot.hasError) {
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                'Gagal memuat catatan.\n${snapshot.error}',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: theme.colorScheme.error,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        final notes = snapshot.data ?? const [];
+                        final filtered = _filterNotes(notes);
+
+                        if (filtered.isEmpty) {
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 72,
+                                    height: 72,
+                                    decoration: BoxDecoration(
+                                      color: semantic.surfaceElevated,
+                                      borderRadius: BorderRadius.circular(22),
+                                      border: Border.all(
+                                        color: semantic.borderSubtle,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.note_alt_outlined,
+                                      size: 34,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    notes.isEmpty
+                                        ? 'Belum ada catatan'
+                                        : 'Catatan tidak ditemukan',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    notes.isEmpty
+                                        ? 'Tekan tombol "Catatan Baru" untuk membuat catatan pertama Anda.'
+                                        : 'Coba ubah filter status atau kata kunci lain.',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+
+                        return ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 6, 20, 96),
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final note = filtered[index];
+                            return NoteCard(
+                              note: note,
+                              onTap: () => _showNoteEditor(existing: note),
+                              onStatusChanged: (status) =>
+                                  _changeStatus(note, status),
+                              onDelete: () => _deleteNote(note),
+                            );
+                          },
+                        );
                       },
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          // Stream real-time daftar catatan dari Cloud Firestore.
-          Expanded(
-            child: StreamBuilder<List<NoteItem>>(
-              stream: _noteService.watchNotes(widget.userId),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+        ),
+      ),
+    );
+  }
+}
 
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'Gagal memuat catatan.\n${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                    ),
-                  );
-                }
+class _StatusFilterPill extends StatelessWidget {
+  const _StatusFilterPill({
+    required this.label,
+    required this.selected,
+    required this.accentColor,
+    required this.onTap,
+  });
 
-                final notes = snapshot.data ?? const [];
-                final filtered = _filterNotes(notes);
+  final String label;
+  final bool selected;
+  final Color accentColor;
+  final VoidCallback onTap;
 
-                if (filtered.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.note_alt_outlined,
-                            size: 64,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            notes.isEmpty
-                                ? 'Belum ada catatan'
-                                : 'Catatan tidak ditemukan',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            notes.isEmpty
-                                ? 'Tekan tombol "Catatan Baru" untuk membuat catatan pertama Anda.'
-                                : 'Coba ubah filter status atau kata kunci lain.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
 
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final note = filtered[index];
-                    return NoteCard(
-                      note: note,
-                      onTap: () => _showNoteEditor(existing: note),
-                      onStatusChanged: (status) => _changeStatus(note, status),
-                      onDelete: () => _deleteNote(note),
-                    );
-                  },
-                );
-              },
-            ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? accentColor.withValues(alpha: 0.16)
+              : semantic.surfaceElevated,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? accentColor.withValues(alpha: 0.65)
+                : semantic.borderSubtle,
           ),
-        ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: selected
+                    ? accentColor
+                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: selected
+                    ? accentColor
+                    : theme.colorScheme.onSurfaceVariant,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

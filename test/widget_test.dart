@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:auth/core/services/session_storage_service.dart';
+import 'package:auth/core/theme/app_theme.dart';
 import 'package:auth/core/utils/firebase_auth_error_mapper.dart';
 import 'package:auth/core/utils/validators.dart';
 import 'package:auth/features/auth/presentation/pages/login_page.dart';
+import 'package:auth/features/auth/presentation/pages/register_page.dart';
 import 'package:auth/features/auth/services/auth_service.dart';
 import 'package:auth/features/notes/models/note_item.dart';
 import 'package:auth/features/notes/presentation/pages/note_page.dart';
@@ -182,5 +184,66 @@ void main() {
 
     expect(find.text('Belanja'), findsOneWidget);
     expect(find.text('Beli kopi dan susu'), findsOneWidget);
+  });
+
+  testWidgets('RegisterPage renders with dark theme and form fields', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.dark,
+        home: RegisterPage(authService: _FakeAuthService()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buat Akun Baru'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Password'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextFormField, 'Konfirmasi Password'),
+      findsOneWidget,
+    );
+    expect(find.text('Daftar'), findsOneWidget);
+  });
+
+  testWidgets('NotePage filters notes by status pill', (
+    WidgetTester tester,
+  ) async {
+    final fakeNoteService = _FakeNoteService();
+    await fakeNoteService.addNote(
+      userId: 'user-1',
+      title: 'Tugas Selesai',
+      content: 'Sudah beres',
+      status: NoteStatus.done,
+    );
+    await fakeNoteService.addNote(
+      userId: 'user-1',
+      title: 'Tugas Baru',
+      content: 'Belum dikerjakan',
+      status: NoteStatus.todo,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: NotePage(
+          userId: 'user-1',
+          noteService: fakeNoteService,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tugas Selesai'), findsOneWidget);
+    expect(find.text('Tugas Baru'), findsOneWidget);
+
+    await tester.tap(find.text('Selesai').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tugas Selesai'), findsOneWidget);
+    expect(find.text('Tugas Baru'), findsNothing);
   });
 }

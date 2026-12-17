@@ -1,3 +1,4 @@
+import 'package:auth/core/theme/app_theme.dart';
 import 'package:auth/features/notes/models/note_item.dart';
 import 'package:flutter/material.dart';
 
@@ -51,66 +52,119 @@ class _NoteEditorDialogState extends State<NoteEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semanticColors;
+    final isEditing = widget.existing != null;
+
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Tambah Catatan' : 'Edit Catatan'),
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Judul',
-                  border: OutlineInputBorder(),
-                ),
-                textInputAction: TextInputAction.next,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Judul wajib diisi';
-                  }
-                  return null;
-                },
+      titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
+      contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      title: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              isEditing ? Icons.edit_note_rounded : Icons.note_add_outlined,
+              color: theme.colorScheme.primary,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              isEditing ? 'Edit Catatan' : 'Tambah Catatan',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _contentController,
-                decoration: const InputDecoration(
-                  labelText: 'Isi Catatan',
-                  border: OutlineInputBorder(),
-                  alignLabelWithHint: true,
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: 420,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  controller: _titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Judul',
+                    hintText: 'Tulis judul catatan...',
+                  ),
+                  textInputAction: TextInputAction.next,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Judul wajib diisi';
+                    }
+                    return null;
+                  },
                 ),
-                maxLines: 4,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Isi catatan wajib diisi';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<NoteStatus>(
-                initialValue: _status,
-                decoration: const InputDecoration(
-                  labelText: 'Status',
-                  border: OutlineInputBorder(),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _contentController,
+                  decoration: const InputDecoration(
+                    labelText: 'Isi Catatan',
+                    hintText: 'Tulis detail atau rencana...',
+                    alignLabelWithHint: true,
+                  ),
+                  maxLines: 4,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Isi catatan wajib diisi';
+                    }
+                    return null;
+                  },
                 ),
-                items: NoteStatus.values
-                    .map(
-                      (status) => DropdownMenuItem<NoteStatus>(
-                        value: status,
-                        child: Text(status.label),
+                const SizedBox(height: 16),
+                Text(
+                  'Status',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: NoteStatus.values.map((status) {
+                    final selected = _status == status;
+                    final statusColors = semantic.statusColors(status);
+                    return ChoiceChip(
+                      label: Text(status.label),
+                      selected: selected,
+                      showCheckmark: false,
+                      selectedColor: statusColors.background,
+                      backgroundColor: semantic.surfaceSubtle,
+                      side: BorderSide(
+                        color: selected
+                            ? statusColors.foreground
+                            : semantic.borderSubtle,
                       ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _status = value);
-                  }
-                },
-              ),
-            ],
+                      labelStyle: theme.textTheme.labelMedium?.copyWith(
+                        color: selected
+                            ? statusColors.foreground
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      onSelected: (_) => setState(() => _status = status),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
